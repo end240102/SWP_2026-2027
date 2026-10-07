@@ -29,9 +29,9 @@ export class Produkt implements Comparable<Produkt>, Versendbar {
     return this.preisCent;
   }
 
-  // TODO HÜ: Vertrag 1 — Vergleich nach preisCent.
+  // Vertrag 1 — Vergleich nach preisCent.
   compareTo(other: Produkt): number {
-    return 0;
+    return this.preisCent - other.preisCent;
   }
 
   // TODO HÜ: Vertrag 2 — 400 Cent Grundgebühr + 200 Cent je kg.
