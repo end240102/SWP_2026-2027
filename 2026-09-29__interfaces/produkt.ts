@@ -34,9 +34,9 @@ export class Produkt implements Comparable<Produkt>, Versendbar {
     return this.preisCent - other.preisCent;
   }
 
-  // TODO HÜ: Vertrag 2 — 400 Cent Grundgebühr + 200 Cent je kg.
+  // Vertrag 2 — 400 Cent Grundgebühr + 200 Cent je kg.
   versandkosten(): number {
-    return 0;
+    return 400 + 200 * this.gewichtKg;
   }
 
   toString(): string {
@@ -47,8 +47,11 @@ export class Produkt implements Comparable<Produkt>, Versendbar {
 }
 
 // Structural typing: Diese Funktion verlangt nur die FORM von Versendbar.
-// TODO HÜ (schriftlich, als Kommentar hier): Warum kompiliert der Aufruf
-// akzeptiereVersendbar({ versandkosten: () => 0 }) ohne implements und ohne class?
+// HÜ-Antwort: TypeScript verwendet ein strukturelles Typsystem ("duck typing").
+// Entscheidend ist nicht der Name einer Klasse oder ein explizites 'implements',
+// sondern ausschließlich die Struktur/Form des Objekts zur Prüfzeit.
+// Da das übergebene Objekt-Literal die geforderte Methode 'versandkosten(): number'
+// besitzt, erfüllt es den Vertrag des Interfaces Versendbar vollständig und ist typkompatibel.
 export function akzeptiereVersendbar(v: Versendbar): number {
   return v.versandkosten();
 }
