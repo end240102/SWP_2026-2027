@@ -15,6 +15,7 @@
 | [`2026-09-15_oo-repetition/`](./2026-09-15_oo-repetition/) | **Aufgabe 2 & KM5-01** — `Tier` (`equals`, `fuettern`), `Konto` (Identität über IBAN, Vorhersagen Stack/Heap & Referenzsemantik). | [x] 10/10 Tests |
 | [`2026-09-22_kapselung/`](./2026-09-22_kapselung/) | **Aufgabe 4 & KM5-02** — `Fahrzeug` (kmStand-Schutz, Geschwindigkeitsgrenzen), `Sparkonto` mit 2 Invarianten (Guthaben ≥ 0, Betrag > 0) & Vorhersagen. | [x] 12/12 Tests |
 | [`2026-09-29__interfaces/`](./2026-09-29__interfaces/) | **Aufgabe 5 & KM5-03** — `Produkt` (`Comparable`, `Versendbar`), eigener Vertrag `Versandgut` (`StandardBrief`, `PaketSendung`, Structural Typing) & Vorhersagen. | [x] 11/11 Tests |
+| [`2026-11-10_SA-01-security-awareness/`](./2026-11-10_SA-01-security-awareness/) | **SA-01: Security Awareness** — Fünf Hacks, ein Muster. Kernübung (SRI, Deno-Sandbox), Wissensüberprüfung & Transfer. | [x] Vollständig |
 
 ---
 
