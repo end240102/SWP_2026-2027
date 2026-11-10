@@ -1,159 +1,195 @@
 # Aufgabe — SA-01: Fünf Hacks, ein Muster
 
-> **Name:** Alexander Endl · **Klasse:** 3AHWII · **Datum:** 10.11.2026  
-> **Fach:** Softwareentwicklung (SWP) · **Lehrkraft:** Prof. Georg Ernst Graf  
-> **Status:** Vollständig gelöst & verifiziert
+**Mitarbeit:** Die drei Beispiele sind Teil deiner Mitarbeitsnote. Die
+Reihenfolge ist aufsteigend: Beispiel 1 ist Kernübung, Beispiel 2 ein
+Selbsttest, Beispiel 3 Transfer auf eine neue Situation. Abgabe nach
+Vorgabe deiner Lehrperson.
 
 ---
 
 ## Beispiel 1: Kernübung — eine CDN-Einbindung härten
 
-### 1a) Erklärung & Begriff
-Die Zeile `<script src="https://cdn.example.com/werkzeug/latest.js"></script>` bindet dynamisch den jeweils neuesten Stand eines externen Hosts ein. Dadurch entsteht ein **Supply-Chain-Angriff** (Lieferkettenangriff / CDN-Hijacking): Übernimmt ein Angreifer die fremde Domain oder das CDN (wie bei DebugBear im Polymarket-Fall), liefert derselbe Hostname unbemerkt manipulierten Code aus. Der Browser führt diesen Code im Kontext der eigenen Seite ohne Sandbox aus. HTTPS schützt hierbei lediglich die Transportverschlüsselung, nicht die Integrität oder Vertrauenswürdigkeit des Inhalts.
-
-### 1b) Lokale Datei `werkzeug.js` & SRI-Hash-Berechnung
-
-Inhalt von `werkzeug.js`:
-```js
-console.log("werkzeug 1.0.0 geladen");
-```
-
-Berechnung des SRI-Hashes via OpenSSL / PowerShell:
-```sh
-openssl dgst -sha384 -binary werkzeug.js | openssl base64 -A
-```
-*Berechneter Hash:*
-```text
-sha384-BNJpYWlfOzAoLKfafJIivKKpGb15JEcniAc49xsbAw46VBvw0ly1S1JtoHdwWif0
-```
-
-### 1c) Gehärtete Einbindung in `index.html`
+Gegeben ist diese (bewusst verwundbare) Seite:
 
 ```html
 <!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <title>Werkzeugkasten (Gehärtet)</title>
-  <!-- Gehärtete Einbindung: exakte Version, berechneter SRI-Hash, crossorigin -->
-  <script src="https://cdn.example.com/werkzeug-1.0.0.js"
-          integrity="sha384-BNJpYWlfOzAoLKfafJIivKKpGb15JEcniAc49xsbAw46VBvw0ly1S1JtoHdwWif0"
-          crossorigin="anonymous"></script>
+  <title>Werkzeugkasten</title>
 </head>
 <body>
   <h1>Werkzeugkasten</h1>
-  <p>Status: Gehärtet mit Subresource Integrity (SRI).</p>
+  <!-- lädt den neuesten Stand von einem fremden Host -->
+  <script src="https://cdn.example.com/werkzeug/latest.js"></script>
 </body>
 </html>
 ```
 
-### 1d) Verhalten bei Manipulation (geändertes Byte in `werkzeug.js`)
-Wird auch nur ein einziges Zeichen in `werkzeug.js` verändert (z. B. der Punkt entfernt), berechnet der Browser beim Laden einen abweichenden Hash und **blockiert die Ausführung des Skripts vollständig**.
+**1a)** Erkläre in zwei Sätzen, warum diese Zeile dieselbe Schwachstelle
+reproduziert, die Polymarket zum Verhängnis wurde. Nenne dabei das Wort,
+das der Video-Autor dafür benutzt.
 
-*Browser-Konsolenmeldung:*
+**Antwort:**  
+Das Skript lädt mit `latest.js` unkontrolliert den aktuellen Stand eines externen Servers nach, wodurch bei einer Übernahme der fremden Domain oder des CDN sofort manipulierte Bytes im Kontext der eigenen Seite ausgeführt werden. Der Autor nennt diesen Angriffsvektor eine **Supply-Chain-Attack** (Lieferkettenangriff).
+
+**1b)** Erstelle lokal eine Datei `werkzeug.js` mit genau diesem Inhalt:
+
+```js
+console.log("werkzeug 1.0.0 geladen");
+```
+
+Berechne den SRI-Hash und notiere ihn:
+
+```sh
+openssl dgst -sha384 -binary werkzeug.js | openssl base64 -A
+```
+
+**Antwort:**  
+```text
+sha384-BNJpYWlfOzAoLKfafJIivKKpGb15JEcniAc49xsbAw46VBvw0ly1S1JtoHdwWif0
+```
+
+**1c)** Ändere die Seite so, dass sie gehärtet ist: exakte Version im Pfad
+(`werkzeug-1.0.0.js`), `integrity`-Attribut mit deinem Hash aus 1b),
+`crossorigin="anonymous"`.
+
+**Antwort:**  
+```html
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Werkzeugkasten</title>
+</head>
+<body>
+  <h1>Werkzeugkasten</h1>
+  <script src="https://cdn.example.com/werkzeug-1.0.0.js"
+          integrity="sha384-BNJpYWlfOzAoLKfafJIivKKpGb15JEcniAc49xsbAw46VBvw0ly1S1JtoHdwWif0"
+          crossorigin="anonymous"></script>
+</body>
+</html>
+```
+
+**1d)** Ändere danach in `werkzeug.js` ein einziges Zeichen (z. B. den
+Punkt) und lade die Seite. Beschreibe, was der Browser macht, und notiere
+die Meldung aus der Konsole, die den Block begründet.
+
+**Antwort:**  
+Der Browser berechnet beim Laden den Hash der ankommenden Datei, stellt eine Abweichung fest und verweigert die Ausführung des Skripts vollständig.  
+Konsolenmeldung:  
 ```text
 Failed to find a valid digest in the 'integrity' attribute for resource 'https://cdn.example.com/werkzeug-1.0.0.js' with computed SHA-384 integrity '...'. The resource has been blocked.
 ```
 
-### 1e) Deno-Anteil: Berechtigungsmodell (`lesen.ts`)
+**1e)** Deno-Anteil: Schreibe ein Skript `lesen.ts`, das
 
-Inhalt von `lesen.ts`:
 ```ts
 const text = await Deno.readTextFile("lesen.ts");
 console.log(text.length, "Zeichen gelesen");
 ```
 
-#### Beobachtete Ausgaben bei 3 Testläufen:
+enthält. Führe es dreimal aus — ohne Flag, mit `--allow-read`, mit
+`--allow-all` — und notiere für jeden Lauf die Ausgabe bzw. Fehlermeldung.
+Erkläre in einem Satz, warum `--allow-all` die protective Grenze aufhebt.
 
-1. **Ohne Flag (`deno run lesen.ts`):**
-   ```text
-   error: Uncaught (in promise) NotCapable: Requires read access to "lesen.ts", run again with the --allow-read flag
-   ```
-2. **Mit `--allow-read` (`deno run --allow-read lesen.ts`):**
-   ```text
-   95 Zeichen gelesen
-   ```
-3. **Mit `--allow-all` (`deno run --allow-all lesen.ts`):**
-   ```text
-   95 Zeichen gelesen
-   ```
-
-*Begründung zu `--allow-all`:*  
-Das Flag `--allow-all` hebelt das Least-Privilege-Sicherheitsmodell von Deno vollständig aus, da es dem ausgeführten Skript schrankenlosen Zugriff auf Dateisystem, Netzwerk, Umgebungsvariablen und Subprozesse gewährt – womit die Sandbox-Schutzgrenze neutralisiert wird.
+**Antwort:**  
+1. Lauf (`deno run lesen.ts`):  
+```text
+error: Uncaught (in promise) NotCapable: Requires read access to "lesen.ts", run again with the --allow-read flag
+```
+2. Lauf (`deno run --allow-read lesen.ts`):  
+```text
+95 Zeichen gelesen
+```
+3. Lauf (`deno run --allow-all lesen.ts`):  
+```text
+95 Zeichen gelesen
+```
+Erklärung: Das Flag `--allow-all` deaktiviert Denos Sandbox vollständig und gewährt dem Code uneingeschränkten Zugriff auf Dateisystem, Netzwerk und Umgebungsvariablen.
 
 ---
 
-## Beispiel 2: Selbsttest im Wissensüberprüfungs-Format (WÜP)
+## Beispiel 2: Selbsttest im Wissensüberprüfungs-Format
 
-> **Anleitung:** Zutreffende Aussagen sind mit **[X]** markiert, unzutreffende mit **[ ]**.
+**Anleitung:** Zu jeder Aussage: zutreffend ankreuzen oder leer lassen.
+**0 bis 4 Aussagen können richtig sein.** Falsch angekreuzte kosten Punkte,
+korrekt leere bringen Punkte. Die Musterlösung steht am Ende — zuerst
+selbst lösen.
 
-1. **[X] SRI verhindert, dass eine nachgeladene Datei mit geänderten Bytes ausgeführt wird.**  
-   *Korrekt:* Der Browser vergleicht den Hash der empfangenen Bytes mit dem Attribut und blockiert bei jeglicher Abweichung.
-2. **[ ] SRI schützt auch die HTML-Seite selbst vor Manipulation.**  
-   *Falsch:* SRI schützt nur die nachgeladene Ressource; manipuliert der Angreifer das HTML selbst, greift SRI nicht.
-3. **[ ] Ein Hash ist eine Verschlüsselung, die man zurückrechnen kann.**  
-   *Falsch:* Ein Hash ist eine Einweg-Prüfsumme (Fingerabdruck); der Originalinhalt kann nicht zurückgerechnet werden.
-4. **[X] `curl -fsSL URL | bash` führt fremden Text ohne Prüfschritt als Code aus.**  
-   *Korrekt:* Die Shell führt den gestreamten Text direkt mit vollen Benutzerrechten aus, ohne vorherige Integritätsprüfung.
-5. **[ ] HTTPS hätte den Polymarket-Angriff verhindert, weil die Verbindung verschlüsselt war.**  
-   *Falsch:* HTTPS sichert nur den Übertragungsweg (Transport). Das TLS-Zertifikat war gültig, aber der Server lieferte schädlichen Code.
-6. **[X] Ein Deployment-Token ist eine Fähigkeit, meist ohne zweiten Faktor.**  
-   *Korrekt:* Der Token autorisiert direkte Produktions-Deploys typischerweise ohne weitere Mensch-in-the-Loop-Freigabe.
-7. **[ ] Ein 4-Augen-Prinzip bei großen Beträgen wäre bei Binance laut Video Bürokratie gewesen, die nichts gebracht hätte.**  
-   *Falsch:* Genau dieses 4-Augen-Prinzip fehlte und hätte den unautorisierten Abzug von Milliarden wirksam verhindert.
-8. **[ ] Hardware-Wallets machen den Lieferweg zum Kunden trustworthy.**  
-   *Falsch:* Der Ledger-Angriff manipulierte Geräte physisch während des Versands; die Hardware schützt nicht vor modifizierten Lieferketten.
+Aussagen zur Lektion:
+
+1. [X] SRI verhindert, dass eine nachgeladene Datei mit geänderten Bytes ausgeführt wird.
+2. [ ] SRI schützt auch die HTML-Seite selbst vor Manipulation.
+3. [ ] Ein Hash ist eine Verschlüsselung, die man zurückrechnen kann.
+4. [X] `curl -fsSL URL | bash` führt fremden Text ohne Prüfschritt als Code aus.
+5. [ ] HTTPS hätte den Polymarket-Angriff verhindert, weil die Verbindung verschlüsselt war.
+6. [X] Ein Deployment-Token ist eine Fähigkeit, meist ohne zweiten Faktor.
+7. [ ] Ein 4-Augen-Prinzip bei großen Beträgen wäre bei Binance laut Video Bürokratie gewesen, die nichts gebracht hätte.
+8. [ ] Hardware-Wallets machen den Lieferweg zum Kunden trustworthy.
 
 ---
 
 ## Beispiel 3: Transfer — eine neue Angriffskette rekonstruieren
 
-### 3a) Tabelle der Angriffskette (Schritte 1 bis 5)
+Lies den fiktiven Vorfall:
 
-| Schritt | Was passierte? | Welche Kontrolle fehlte an dieser Stelle? |
+> Eine Firma für Lagerlogistik nutzt eine Open-Source-Bibliothek „packline"
+> zur Routenplanung. Eine Mitarbeiterin sucht im Web nach „packline
+> documentation" und klickt auf die erste Anzeige; die Seite sieht der
+> offiziellen täuschend ähnlich und bietet ein „Setup-Tool" an, das sie auf
+> ihrem Arbeitslaptop ausführt. Das Tool liest `~/.config/packline/token`
+> — ein CI-Deploy-Token mit Schreibrecht auf das Produktions-Repository —
+> und lädt ihn zu einem externen Server. Drei Tage später erscheint im
+> Produktions-Repository ein Commit, der eine kleine Bibliothek nachlädt;
+> sie läuft in allen Lager-Containern und schickt Bestelldaten an eine
+> fremde Adresse. Es gibt keine Regel, dass Deploy-Commits von einer zweiten
+> Person freigegeben werden.
+
+**3a)** Trage die Kette in eine Tabelle ein (Zeilen: Schritt 1 bis 5):
+Was passierte, und welche Kontrolle fehlte an dieser Stelle? Orientiere
+dich am Muster der Lektion (Tabelle „vom Laptop zu sechs Milliarden").
+
+**Antwort:**  
+
+| Schritt | Was passierte? | Welche Kontrolle fehlte? |
 | :---: | :--- | :--- |
-| **1** | Mitarbeiterin sucht nach Dokumentation und klickt auf eine bösartige gesponserte Anzeige (Malvertising). | **Truststore / Domain-Verifikation:** Fehlende Überprüfung der echten Hersteller-Domain sowie fehlende Ad-Blocker/DNS-Filter auf Entwicklungsgeräten. |
-| **2** | Mitarbeiterin führt das manipulierte „Setup-Tool“ lokal auf ihrem Arbeitslaptop aus. | **Least Privilege & Prüfschritt:** Fehlende Sandbox-Isolation (VM/Container) und ungesicherte Ausführung fremder Binaries ohne Signaturprüfung. |
-| **3** | Das Tool liest `~/.config/packline/token` (unverschlüsselter Produktions-CI-Token) und lädt ihn exfiltriert hoch. | **Least Privilege & Secret Storage:** Speicherung langlebiger Produktionsgeheimnisse im Klartext im Benutzerverzeichnis statt kurzlebiger Token (OIDC) oder Hardware-Tokens. |
-| **4** | Angreifer nutzt den Token, um direkt bösartigen Code ins Produktions-Repository einzuschleusen. | **4-Augen-Prinzip:** Keine geschützten Release-Branches (`main`), fehlende Pflicht zur Freigabe (Pull Request Approval) durch einen zweiten Entwickler. |
-| **5** | Produktions-Lagercontainer laden zur Laufzeit eine fremde Bibliothek ungesichert nach und funken Bestelldaten ab. | **Pinnen / SRI & Egress-Filtering:** Dynamisches Nachladen ohne feste Version und Hash-Bindung sowie unbeschränkter Outbound-Netzwerkverkehr der Container. |
+| **1** | Klick auf eine gefälschte Werbeanzeige (Malvertising) | Domain-Prüfung / Truststore (kein Ad-Blocker, keine Prüfung der echten URL) |
+| **2** | Ausführung des heruntergeladenen Setup-Tools auf dem Laptop | Least Privilege & Sandbox (ungeprüfte Binary läuft nativ mit Benutzerrechten) |
+| **3** | Tool stiehlt den lokalen CI-Deploy-Token aus `~/.config/` | Least Privilege & Secret Storage (Produktions-Token unverschlüsselt lokal gespeichert) |
+| **4** | Angreifer pusht Schadcode direkt ins Produktions-Repository | 4-Augen-Prinzip (keine Branch Protection, keine Review-Pflicht für Deploys) |
+| **5** | Container laden externe Bibliothek ungesichert nach und exfiltrieren Daten | Pinnen / SRI & Egress-Filter (kein Hash-Pinning, unbeschränkter Container-Netzwerkverkehr) |
 
-### 3b) Fehlende Kontrolle je Schritt (Fachbegriffe)
+**3b)** Benenne für **jeden** der fünf Schritte die fehlende Kontrolle in
+einem Satz — verwende dabei die Begriffe aus der Gegenmaßnahmen-Tabelle
+(pinnen/SRI, Prüfschritt, Least Privilege, 4-Augen-Prinzip, Truststore).
 
-1. **Schritt 1:** Es fehlte ein **Prüfschritt / Truststore** zur Verifikation der Authentizität der Domain vor dem Download.
-2. **Schritt 2:** Es fehlte das Prinzip des **Least Privilege**, da fremder Code unbeschränkt mit den Rechten der angemeldeten Benutzerin ausgeführt wurde.
-3. **Schritt 3:** Es fehlte das **Least Privilege** beim Geheimnis-Management; langlebige Schreibrechte auf Produktion gehören nicht in lokale Konfigurationsdateien.
-4. **Schritt 4:** Es fehlte das **4-Augen-Prinzip**, sodass ein einzelnes kompromittiertes Token ohne menschliche Gegenprüfung Code nach Produktion bringen konnte.
-5. **Schritt 5:** Es fehlte das **Pinnen / SRI** zur Sicherung extern nachgeladener Bibliotheken gegen unbemerkte Byte-Modifikationen.
+**Antwort:**  
+- **Schritt 1:** Es fehlte ein **Prüfschritt / Truststore**, um die Herkunft der Domain vor dem Download abzugleichen.  
+- **Schritt 2:** Es fehlte das Prinzip des **Least Privilege**, da das Tool unbeschränkten Zugriff auf das System erhielt.  
+- **Schritt 3:** Es fehlte das **Least Privilege** beim Schlüsselmanagement, wodurch langlebige Produktionsrechte lokal im Klartext lagen.  
+- **Schritt 4:** Es fehlte das **4-Augen-Prinzip**, um direkte Commits nach Produktion durch eine zweite Person gegenprüfen zu lassen.  
+- **Schritt 5:** Es fehlte das **Pinnen / SRI**, um dynamisch nachgeladene Bibliotheken kryptographisch an feste Hashes zu binden.
 
-### 3c) Drei konkrete Gegenmaßnahmen
+**3c)** Deine Firma bittet dich um **drei konkrete Maßnahmen**, die diese
+Kette brechen würden. Je Maßnahme: eine Zeile *was* und eine Zeile
+*warum sie genau an dieser Stelle greift*. Eine der drei Maßnahmen muss
+das 4-Augen-Prinzip sein.
 
-1. **4-Augen-Prinzip für Produktions-Releases:**
-   - *Was:* Branch Protection Rules für `main`/Produktion etablieren: Jeder Commit bzw. jedes Deployment erfordert zwingend das Review und die Freigabe von mindestens zwei Personen.
-   - *Warum:* Selbst bei gestohlenem CI-Token kann kein schädlicher Code ungesehen in Produktion gelangen.
-2. **Least Privilege & Token-Härtung:**
-   - *Was:* Lokale Klartext-Deploy-Tokens abschaffen und durch kurzlebige, signierte CI/CD-Pipelines (z. B. GitHub Actions OIDC) mit Hardware-2FA (FIDO2) ersetzen.
-   - *Warum:* Ein Angreifer findet auf einem kompromittierten Laptop keine wiederverwendbaren Produktionsschlüssel mehr vor.
-3. **Pinnen & SRI / Vendoring von Abhängigkeiten:**
-   - *Was:* Alle externen Abhängigkeiten mit exakten Versionsnummern und kryptographischen Hashes pinnen oder direkt im Repository fest mitspeichern (Vendoring).
-   - *Warum:* Container führen ausschließlich überprüfte, unveränderliche Binärbestände aus und blockieren unerwartete externe Nachladevorgänge.
+**Antwort:**  
+1. **4-Augen-Prinzip für Produktions-Commits:**  
+   *Was:* Geschützte Branches (`main`) mit verpflichtender Freigabe durch eine zweite Person vor jedem Merge/Deploy.  
+   *Warum:* Verhindert, dass ein einzelner gestohlener Token unbemerkt manipulierten Code ausrollen kann.  
+2. **Least Privilege bei Deploy-Tokens:**  
+   *Was:* Abschaffung lokaler langlebiger CI-Token zugunsten kurzlebiger OIDC-Pipeline-Token mit Hardware-2FA.  
+   *Warum:* Angreifer können auf kompromittierten Entwickler-Laptops keine gültigen Produktionsschlüssel abgreifen.  
+3. **Pinnen und SRI / Vendoring von Abhängigkeiten:**  
+   *Was:* Alle Bibliotheken mit fester Version und SHA-Hash einbinden oder direkt im Repository festlegen (Vendoring).  
+   *Warum:* Blockiert das unbemerkte Nachladen fremder oder nachträglich veränderter Pakete in Containern.
 
-### 3d) Beurteilung: KI-Werkzeug als Prüfer
-Ein KI-Werkzeug („scan this: does it send anything off my computer?“) ist **keine hinreichende Sicherheitskontrolle**.  
-*Begründung:* LLMs arbeiten heuristisch/probabilistisch und lassen sich durch Verschleierungstechniken (Obfuskation, dynamisches Laden, Time-Bombs, Prompt Injection im Code) zuverlässig umgehen. Echte Sicherheit basiert auf deterministischen, mathematisch beweisbaren Schranken wie kryptographischen Hashes (SRI), strikten Sandbox-Restriktionen und organisatorischen Kontrollen (4-Augen-Prinzip).
+**3d)** Beurteilung in zwei Sätzen: Wäre in diesem Szenario ein KI-Werkzeug
+als Prüfer („scan this: does it send anything off my computer?") eine
+hinreichende Kontrolle? Begründe mit der Grenze aus der Lektion.
 
----
-
-## 4. Übersicht der 9 Quiz-Blöcke aus `lesson.html`
-
-| Quiz | Thema | Korrekte Kernantworten |
-| :--- | :--- | :--- |
-| **1. Das Muster** | Gemeinsamkeiten der Fälle | Fremder Baustein ungeprüft übernommen; Kontrolle fehlte an Vertrauensstelle. |
-| **2. SRI & CDN** | Subresource Integrity | Browser vergleicht Hash und blockiert bei Abweichung; HTTPS schützt nur den Transport, nicht den Inhalt; gehärtet: Version + `integrity` + `crossorigin`. |
-| **3. Anzeige & Installer** | `curl \| bash` & Ads | Shell führt Text sofort mit User-Rechten aus; Ads stehen über organischen Treffern und täuschen Originale vor. |
-| **4. Testprogramm & Rechte** | Berechtigungen & Deno | Code erbt Nutzerrechte; Deno startet per Default restriktiv (`--allow-all` hebt Schutz auf). |
-| **5. Token & 4-Augen** | Deployments & Krypto | Token verleiht direkte Produktionsrechte ohne 2FA; 4-Augen-Prinzip hätte Binance-Schaden verhindert; zentraler Freeze widerspricht Krypto-Versprechen. |
-| **6. Hardware-Wallet** | Vertrauensgrenzen | Ledger-Angriff erfolgte auf dem Lieferweg; Schutz durch Kauf beim Hersteller und Seed-Erzeugung am Gerät. |
-| **7. Zertifikate & Entropie** | Krypto-Schlüssel | Privater Schlüssel muss geheim bleiben; bei minimaler Entropie aus Public Key ableitbar; Truststores brauchen Wochen für Updates. |
-| **8. Gegenmaßnahmen** | Best Practices | Exakte Version + SRI + `crossorigin` (oder Vendoring); fremde Testprogramme isolieren/melden; Vertrauen durch Prüfung ersetzen. |
-| **9. Fehlbilder** | Trugschlüsse | **Alle 4 Aussagen sind FALSCH:** Weder Wallets, noch CAs, noch HTTPS noch Hashes bieten pauschalen Vertrauensschutz. |
+**Antwort:**  
+Nein, ein KI-Werkzeug ist keine hinreichende Kontrolle, da LLMs probabilistisch arbeiten und durch Code-Verschleierung (Obfuskation) oder Prompt Injection leicht getäuscht werden können. Wirkliche Sicherheit erfordert deterministische Schranken wie kryptographische Hashes (SRI), strikte Sandbox-Rechte und das 4-Augen-Prinzip.
